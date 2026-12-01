@@ -985,12 +985,17 @@ function assignBox(r) {
 }
 async function refreshTeam() { try { const out = await api('list'); S.team = out.team; } catch (e) {} }
 
-async function approve(r, btn) {
+async function approve(r, btn, opt) {
+  opt = opt || {};
   const msg = h('textarea', { placeholder: 'رسالة لصاحب الطلب تظهر في إيميل التسليم (اختياري)', style: 'min-height:90px', 'aria-label': 'رسالة لصاحب الطلب' });
   const hrs = h('input', { type: 'number', min: 0, step: 0.5, value: r.hours != null ? r.hours : '', placeholder: 'مثلاً 6', 'aria-label': 'ساعات الشغل', class: 'ltr', style: 'max-width:140px' });
   const body = h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, msg, h('label', { class: 'row', style: 'font-size:13.5px;color:var(--ink2)' }, 'ساعات الشغل', hrs));
-  if (!await dialog('اعتماد وتسليم ' + r.ref, 'هيتبعت إيميل التسليم لـ ' + r.email + ' بالمخرجات وزرار التقييم، ونسخة للـ To والـ CC.', body, 'اعتماد وإرسال')) return;
-  run(btn, 'approve', { ref: r.ref, message: msg.value.trim(), hours: hrs.value }, 'اتعتمد واتبعت لصاحب الطلب');
+  if (opt.silent) msg.placeholder = 'ملاحظة القفل — مثلاً: اتسلّم يدوي في الموقع (اختياري)';
+  const ttl = opt.silent ? 'قفل التاسك ' + r.ref : 'اعتماد نهائي وتسليم ' + r.ref;
+  const txt = opt.silent ? 'الطلب هيتقفل كـ "اتسلّم" من غير ما يتبعت إيميل لصاحب الطلب.' + (r.assignee && r.status !== 'تم التنفيذ' ? ' المهندس هيوصله إن التاسك اتقفل.' : '')
+    : 'هيتبعت إيميل التسليم لـ ' + r.email + ' بالمخرجات وزرار التقييم، ونسخة للـ To والـ CC.';
+  if (!await dialog(ttl, txt, body, opt.silent ? 'قفل التاسك' : 'اعتماد وإرسال')) return;
+  run(btn, 'approve', { ref: r.ref, message: msg.value.trim(), hours: hrs.value, direct: r.status !== 'تم التنفيذ', silent: !!opt.silent }, opt.silent ? 'اتقفل التاسك' : 'اتعتمد واتبعت لصاحب الطلب');
 }
 function manualDone(r) {
   const files = [];
@@ -1044,12 +1049,22 @@ async function setStatus(r, st, btn) {
   if (st === 'ملغي' && !why.value.trim()) return toast('اكتب سبب الإلغاء', true);
   run(btn, 'status', { ref: r.ref, status: st === 'قيد التنفيذ' && !r.assignee ? 'جديد' : st, note: why.value.trim() }, { 'معلّق': 'اتعلّق الطلب', 'ملغي': 'اتلغى الطلب', 'قيد التنفيذ': 'الطلب رجع يشتغل' }[st]);
 }
+async function toReview(r, btn) {
+  const n = h('textarea', { placeholder: 'ملاحظة (اختياري) — مثلاً: المهندس سلّم ورقي', 'aria-label': 'ملاحظة', rows: 2 });
+  if (!await dialog('تحويل ' + r.ref + ' للمراجعة', 'الطلب هيتعلّم إن الشغل خلص ويستنى اعتمادك. تقدر بعدها تعتمد أو ترجّعه للتعديل.', n, 'تحويل للمراجعة')) return;
+  run(btn, 'done', { ref: r.ref, note: n.value.trim() || 'اتحوّل للمراجعة من المكتب الفني' }, 'الطلب بقى في المراجعة');
+}
 function ctrlRow(r) {
-  return h('div', { class: 'row', style: 'border-top:1px dashed var(--line2);padding-top:10px' },
+  const open = ['قيد التنفيذ', 'معلّق', 'جديد'].includes(r.status) && !r.askOpen;
+  const flow = h('div', { class: 'row' },
+    open && r.assignee ? h('button', { class: 'btn ghost sm', onclick: e => toReview(r, e.currentTarget) }, icon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), 'تحويل للمراجعة') : null,
+    open ? h('button', { class: 'btn ok sm', onclick: e => approve(r, e.currentTarget) }, icon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), 'اعتماد نهائي وتسليم') : null,
+    !r.askOpen ? h('button', { class: 'btn sm', onclick: e => approve(r, e.currentTarget, { silent: true }) }, icon('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'), 'قفل التاسك') : null);
+  return h('div', { style: 'display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line2);padding-top:10px' }, flow, h('div', { class: 'row' },
     r.status === 'معلّق' && !r.askOpen
       ? h('button', { class: 'btn ok sm', onclick: e => setStatus(r, 'قيد التنفيذ', e.currentTarget) }, icon('<path d="M6 4l14 8-14 8z"/>'), 'استئناف الطلب')
       : r.status !== 'معلّق' ? h('button', { class: 'btn ghost sm', onclick: e => setStatus(r, 'معلّق', e.currentTarget) }, icon('<path d="M9 5v14M15 5v14"/>'), 'تعليق الطلب') : null,
-    h('button', { class: 'btn warn sm', onclick: e => setStatus(r, 'ملغي', e.currentTarget) }, icon('<path d="M18 6 6 18M6 6l12 12"/>'), 'إلغاء الطلب'));
+    h('button', { class: 'btn warn sm', onclick: e => setStatus(r, 'ملغي', e.currentTarget) }, icon('<path d="M18 6 6 18M6 6l12 12"/>'), 'إلغاء الطلب')));
 }
 function actions(r) {
   const box = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
