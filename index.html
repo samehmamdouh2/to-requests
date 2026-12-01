@@ -71,6 +71,9 @@ button:focus-visible,.pill:focus-within,.drop:focus-visible{outline:3px solid #9
 .done .ok{width:64px;height:64px;border-radius:50%;background:#E8F5EE;display:grid;place-items:center;margin:0 auto 10px}
 .done .ok svg{width:34px;height:34px;stroke:var(--ok);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ref{display:inline-flex;align-items:center;gap:10px;font-size:28px;font-weight:700;color:var(--brand);direction:ltr;background:#F1F2FB;border-radius:12px;padding:8px 18px;margin:10px 0}
+.qrnote{display:flex;gap:10px;align-items:center;background:#FFF3E8;border:1px solid #F3C9A4;color:#7A3A06;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14.5px}
+.qrnote b{color:#1A1D2E}
+a.ghost{display:inline-block;text-decoration:none}
 .ghost{font:inherit;font-weight:600;font-size:15px;border-radius:11px;padding:10px 18px;border:1.5px solid var(--brand);background:#fff;color:var(--brand);cursor:pointer}
 .foot{text-align:center;color:var(--muted);font-size:13px;margin-top:8px}
 .hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -152,7 +155,7 @@ button:focus-visible,.pill:focus-within,.drop:focus-visible{outline:3px solid #9
     <div class="ref" id="ref"></div>
     <p>التسليم المتوقع: <b id="due"></b></p>
     <p class="hint">هيوصلك إيميل تأكيد بالرقم. اكتب الرقم ده في أي متابعة.</p>
-    <p><button type="button" class="ghost" id="copy">نسخ الرقم</button> <button type="button" class="ghost" id="again">طلب جديد</button></p>
+    <p><a class="ghost" id="trackLnk" href="track.html">تابع طلبك</a> <button type="button" class="ghost" id="copy">نسخ الرقم</button> <button type="button" class="ghost" id="again">طلب جديد</button></p>
   </section>
 </main>
 
@@ -179,6 +182,21 @@ Object.keys(TYPES).forEach(t => {
   l.append(i, s); $('types').append(l);
 });
 try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); ['name', 'email', 'dept', 'plant', 'mgr'].forEach(k => { if (p[k]) $(k).value = p[k]; }); } catch (e) {}
+// ملصق QR على المعدة: الصفحة بتفتح والجهة والمصنع والمعدة مكتوبين
+const QS = new URLSearchParams(location.search);
+const PRE = { dept: QS.get('dept'), plant: QS.get('plant'), area: QS.get('area'), equipment: QS.get('equip'), part: QS.get('part') };
+['dept', 'plant'].forEach(k => {
+  const v = (PRE[k] || '').slice(0, 120); if (!v) return;
+  if (![...$(k).options].some(o => o.value === v)) $(k).append(new Option(v, v));
+  $(k).value = v;
+});
+['area', 'equipment', 'part'].forEach(k => { if (PRE[k]) $(k).value = PRE[k].slice(0, 120); });
+if (PRE.equipment) {
+  const n = document.createElement('div'); n.className = 'qrnote'; n.setAttribute('role', 'note');
+  const b = document.createElement('b'); b.textContent = PRE.equipment;
+  n.append('طلب للمعدة: ', b, PRE.plant ? ' · ' + PRE.plant : '');
+  $('form').prepend(n);
+}
 
 const urgent = () => document.querySelector('input[name=prio]:checked').value === '1';
 const chosen = () => [...document.querySelectorAll('input[name=type]:checked')].map(i => i.value);
@@ -262,6 +280,7 @@ $('form').addEventListener('submit', async e => {
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || 'server');
     $('ref').textContent = out.ref; $('due').textContent = out.due;
+    $('trackLnk').href = 'track.html?ref=' + encodeURIComponent(out.ref);
     $('form').hidden = true; $('done').hidden = false; window.scrollTo({ top: 0 });
   } catch (err) {
     showErr('ما اتبعتش الطلب. اتأكد من النت وجرّب تاني، ولو المشكلة اتكررت كلّم المكتب الفني.');
@@ -272,7 +291,7 @@ $('form').addEventListener('submit', async e => {
 
 $('copy').onclick = () => navigator.clipboard?.writeText($('ref').textContent).then(() => { $('copy').textContent = 'تم النسخ'; setTimeout(() => $('copy').textContent = 'نسخ الرقم', 1500); }).catch(() => {});
 $('again').onclick = () => {
-  ['area', 'equipment', 'part', 'reason', 'desc'].forEach(k => $(k).value = '');
+  ['area', 'equipment', 'part', 'reason', 'desc'].forEach(k => $(k).value = PRE[k] ? PRE[k].slice(0, 120) : '');
   document.querySelectorAll('input[name=type]').forEach(i => i.checked = false);
   document.querySelector('input[name=prio][value="0"]').checked = true;
   files = []; render(); hint();
