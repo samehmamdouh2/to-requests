@@ -130,7 +130,7 @@ function show(r) {
   const label = { 'جديد': 'اتسجل — مستني التوزيع', 'قيد التنفيذ': 'تحت التنفيذ', 'معلّق': 'متوقف مؤقتاً', 'تم التنفيذ': 'بيتراجع للاعتماد', 'تم التسليم': 'اتسلّم', 'ملغي': 'ملغي' }[r.status] || r.status;
   const steps = [
     ['اتقدم الطلب', day(cairo(r.created))],
-    ['اتوزّع على مهندس', r.assigned ? day(r.assigned) + (r.assignee ? ' · ' + r.assignee : '') : ''],
+    ['اتوزّع على مهندس', r.assigned ? day(r.assigned) : ''],
     ['المهندس خلّص', r.doneAt ? day(r.doneAt) : ''],
     ['اتعتمد واتسلّم', r.delivered ? day(r.delivered) : '']
   ];
@@ -144,7 +144,7 @@ function show(r) {
         h('span', { class: 'dot' }, i < n ? '✓' : i + 1), h('div', {}, h('b', {}, t), d ? h('small', {}, d) : null)); })),
     h('div', { class: 'kv' },
       h('div', {}, 'التسليم المتوقع', h('b', {}, r.due ? day(r.due) : '—')),
-      h('div', {}, r.delivered ? 'اتسلّم' : 'المسؤول', h('b', {}, r.delivered ? day(r.delivered) + (r.onTime === 'نعم' ? ' — في الميعاد' : '') : (r.assignee || 'لسه ما اتحددش')))),
+      h('div', {}, r.delivered ? 'اتسلّم' : 'الحالة', h('b', {}, r.delivered ? day(r.delivered) + (r.onTime === 'نعم' ? ' — في الميعاد' : '') : label))),
     r.rateUrl && !r.rating ? h('a', { class: 'btn ok', href: r.rateUrl, style: 'margin-top:16px' }, 'قيّم الشغل') : null,
     r.rating ? h('p', { class: 'sub', style: 'text-align:center;margin:14px 0 0' }, 'تقييمك: ' + '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating)) : null].filter(Boolean));
   box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -182,7 +182,7 @@ async function startRate() {
   box.replaceChildren(
     h('div', { class: 'ref', style: 'text-align:center' }, info.ref),
     h('div', { class: 'ty ltr', style: 'text-align:center' }, info.types.join(' · ')),
-    h('div', { class: 'sub', style: 'text-align:center' }, info.dept + (info.assignee ? ' · نفّذه ' + info.assignee : '') + (info.delivered ? ' · اتسلّم ' + day(info.delivered) : '')),
+    h('div', { class: 'sub', style: 'text-align:center' }, info.dept + (info.delivered ? ' · اتسلّم ' + day(info.delivered) : '')),
     h('p', { style: 'text-align:center;margin:16px 0 0;font-weight:600' }, 'إيه رأيك في الشغل؟'),
     stars, cap, h('label', { for: 'note', style: 'margin-top:6px' }, 'ملاحظة للمكتب الفني'), note, h('div', { style: 'height:12px' }), send, err);
   function done() {
